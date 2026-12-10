@@ -2,7 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 
 const ROUND_SECONDS = 45;
-const ITEM_LIFETIME_MS = 2100;
+
+const DEV_BANTER = [
+  '💬 "Ojo con ese Bug, parece un DELETE sin WHERE..."',
+  '💬 "¿Y si hacemos deploy en viernes? ¡Mejor aplasta ese nodo!"',
+  '💬 "El café está frío, pero tus reflejos tienen que estar calientes."',
+  '💬 "Error 418: Soy una tetera, pero al menos no un Bug."',
+  '💬 "¡Cuidado! Los Bugs aparecen más rápido cuando te confías."',
+  '💬 "Prometo que este commit sí funciona a la primera."',
+];
+
+const COMBO_JOKES = [
+  '🔥 ¡Racha encendida! Ni GitHub Copilot te sigue el ritmo.',
+  '⚡ ¡Modo senior activado! Zero warnings en consola.',
+  '🚀 ¡Increíble! La base de datos te está pidiendo aumento.',
+];
+
+const BUG_JOKES = [
+  '😂 Clásico: "En mi máquina local sí funcionaba perfecto".',
+  '😂 Alguien olvidó el rollback y la tabla se puso rebelde.',
+  '😂 Bueno, al menos no fue en producción un viernes a las 11 PM.',
+];
 
 function TargetGlyph({ kind }) {
   if (kind === 'gold') {
@@ -44,6 +64,9 @@ export default function App() {
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
   const [combo, setCombo] = useState(0);
+  const [wave, setWave] = useState(1);
+  const [banter, setBanter] = useState(DEV_BANTER[0]);
+  const [endJoke, setEndJoke] = useState('');
   const [x2Active, setX2Active] = useState(false);
   const [corePulse, setCorePulse] = useState(false);
   const [endReason, setEndReason] = useState('time_up');
@@ -66,6 +89,7 @@ export default function App() {
     maxCombo: 0,
     x2Until: 0,
     finished: false,
+    startTime: 0,
   });
 
   const areaRef = useRef(null);
@@ -178,7 +202,14 @@ export default function App() {
     if (reason === 'bug_hit') {
       setGlitch(true);
       playTone('bug');
+      setEndJoke(BUG_JOKES[Math.floor(Math.random() * BUG_JOKES.length)]);
       setTimeout(() => setGlitch(false), 600);
+    } else {
+      setEndJoke(
+        st.score >= 160
+          ? '🏆 ¡Nivel leyenda! Hasta el DBA te aplaude de pie.'
+          : '😅 Sobreviviste al caos. ¿Te animas a romper el récord?'
+      );
     }
 
     const cleanName = (playerName || '').trim() || `Guardian_${Math.floor(100 + Math.random() * 900)}`;
@@ -233,6 +264,8 @@ export default function App() {
     setPlayerName(nameToUse);
     setScore(0);
     setCombo(0);
+    setWave(1);
+    setBanter(DEV_BANTER[0]);
     setTimeLeft(ROUND_SECONDS);
     setX2Active(false);
     setItems([]);
@@ -249,15 +282,26 @@ export default function App() {
       maxCombo: 0,
       x2Until: 0,
       finished: false,
+      startTime: Date.now(),
     };
 
     setScreen('playing');
   };
 
+  // Temporizador + escalada de oleadas (dificultad progresiva)
   useEffect(() => {
     if (screen !== 'playing') return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
+        const elapsed = ROUND_SECONDS - prev;
+        if (elapsed >= 30) setWave(3);
+        else if (elapsed >= 15) setWave(2);
+        else setWave(1);
+
+        if (elapsed > 0 && elapsed % 6 === 0) {
+          setBanter(DEV_BANTER[Math.floor(Math.random() * DEV_BANTER.length)]);
+        }
+
         if (prev <= 1) {
           clearInterval(interval);
           finishGame('time_up');
@@ -269,12 +313,25 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
+  // Generación dinámica con dificultad creciente
   useEffect(() => {
     if (screen !== 'playing') return;
 
-    const spawnTimer = setInterval(() => {
+    let spawnTimeout;
+    let cancelled = false;
+
+    const scheduleSpawn = () => {
       const st = statsRef.current;
-      if (!st.running || st.finished) return;
+      if (cancelled || !st.running || st.finished) return;
+
+      const elapsedSec = (Date.now() - st.startTime) / 1000;
+      const difficultyRatio = Math.min(1, elapsedSec / ROUND_SECONDS);
+
+      // Cada vez aparecen más rápido y duran menos tiempo
+      const nextSpawnMs = Math.max(290, Math.round(580 - difficultyRatio * 270));
+      const lifetimeMs = Math.max(1150, Math.round(2050 - difficultyRatio * 850));
+      const bugChance = 0.24 + difficultyRatio * 0.16; // sube hasta 40% al final
+      const driftSpeed = 0.45 + difficultyRatio * 1.15;
 
       const area = areaRef.current;
       const width = area ? area.clientWidth : window.innerWidth;
@@ -282,19 +339,23 @@ export default function App() {
 
       const roll = Math.random();
       let kind = 'bolt';
-      if (roll < 0.25) kind = 'bug';
-      else if (roll < 0.39) kind = 'gold';
+      if (roll < bugChance) kind = 'bug';
+      else if (roll < bugChance + 0.14) kind = 'gold';
 
-      const pad = 64;
+      const pad = 62;
       const x = pad + Math.random() * Math.max(120, width - pad * 2);
       const y = pad + Math.random() * Math.max(120, height - pad * 2);
-      const driftX = (Math.random() - 0.5) * 0.45;
-      const driftY = (Math.random() - 0.5) * 0.45;
+      const driftX = (Math.random() - 0.5) * 2 * driftSpeed;
+      const driftY = (Math.random() - 0.5) * 2 * driftSpeed;
       const id = `${Date.now()}-${Math.random()}`;
-      const expiresAt = Date.now() + ITEM_LIFETIME_MS;
+      const expiresAt = Date.now() + lifetimeMs;
 
-      setItems((prev) => [...prev.slice(-14), { id, kind, x, y, driftX, driftY, expiresAt }]);
-    }, 590);
+      setItems((prev) => [...prev.slice(-16), { id, kind, x, y, driftX, driftY, expiresAt }]);
+
+      spawnTimeout = setTimeout(scheduleSpawn, nextSpawnMs);
+    };
+
+    scheduleSpawn();
 
     const tickTimer = setInterval(() => {
       const st = statsRef.current;
@@ -314,16 +375,27 @@ export default function App() {
       setItems((prev) =>
         prev
           .filter((it) => it.expiresAt > nowMs)
-          .map((it) => ({
-            ...it,
-            x: Math.min(width - 44, Math.max(44, it.x + it.driftX)),
-            y: Math.min(height - 44, Math.max(44, it.y + it.driftY)),
-          }))
+          .map((it) => {
+            let nx = it.x + it.driftX;
+            let ny = it.y + it.driftY;
+            let dvx = it.driftX;
+            let dvy = it.driftY;
+            if (nx < 44 || nx > width - 44) dvx *= -1;
+            if (ny < 44 || ny > height - 44) dvy *= -1;
+            return {
+              ...it,
+              x: Math.min(width - 44, Math.max(44, nx)),
+              y: Math.min(height - 44, Math.max(44, ny)),
+              driftX: dvx,
+              driftY: dvy,
+            };
+          })
       );
     }, 24);
 
     return () => {
-      clearInterval(spawnTimer);
+      cancelled = true;
+      clearTimeout(spawnTimeout);
       clearInterval(tickTimer);
     };
   }, [screen]);
@@ -349,6 +421,10 @@ export default function App() {
     if (st.combo > st.maxCombo) st.maxCombo = st.combo;
     setCombo(st.combo);
 
+    if (st.combo > 0 && st.combo % 6 === 0) {
+      setBanter(COMBO_JOKES[Math.floor(Math.random() * COMBO_JOKES.length)]);
+    }
+
     const bonusCombo = st.combo > 0 && st.combo % 5 === 0 ? 15 : 0;
 
     if (item.kind === 'gold') {
@@ -371,6 +447,8 @@ export default function App() {
   };
 
   const activeName = (playerName || '').trim() || 'Guardián';
+  const waveLabel =
+    wave === 3 ? 'OLEADA 3 • MODO CAOS' : wave === 2 ? 'OLEADA 2 • TRÁFICO ALTO' : 'OLEADA 1 • CALENTAMIENTO';
 
   return (
     <div className={`app-shell ${glitch ? 'glitch' : ''} ${x2Active ? 'x2-mode' : ''}`}>
@@ -389,6 +467,7 @@ export default function App() {
 
         {screen === 'playing' && (
           <div className="hud">
+            <span className={`wave-pill ${wave === 3 ? 'chaos' : ''}`}>{waveLabel}</span>
             {x2Active && <span className="badge-x2">2X OVERDRIVE</span>}
             <span className="hud-timer">{timeLeft}s</span>
             <span className="score-text">{score} pts</span>
@@ -404,12 +483,14 @@ export default function App() {
               Salva el Núcleo de la <span>Base de Datos</span>
             </h2>
             <p>
-              Eres el guardián del clúster. Captura los nodos de energía para alimentar la DB antes de que se agote el tiempo, activa el <strong>2X Turbo</strong> y no dejes que un <strong>BUG</strong> corrompa el sistema.
+              Aplasta los nodos de energía antes de que desaparezcan o la oleada se vuelva un caos, activa el{' '}
+              <strong style={{ color: '#fde047' }}>2X Turbo</strong> y no toques ni un{' '}
+              <strong style={{ color: '#f87171' }}>BUG</strong>.
             </p>
           </div>
 
           <div className="story-banner">
-            <strong>La misión:</strong> El tráfico sube y los bugs intentan infiltrarse. Toca rápido cada nodo verde o dorado para mantener vivo el núcleo y escalar en el ranking en vivo.
+            <strong>La historia:</strong> El servidor está bajo presión y los bugs salen más rápido cada segundo. Toca preciso y rápido para mantener vivo el núcleo y reírte con los logs en vivo.
           </div>
 
           <div className="legend-strip">
@@ -417,14 +498,14 @@ export default function App() {
               <span className="legend-dot green" />
               <div>
                 <strong>Nodo DB</strong>
-                <div style={{ color: '#94a3b8' }}>Alimenta la DB (+10 pts)</div>
+                <div style={{ color: '#94a3b8' }}>+10 pts • +racha</div>
               </div>
             </div>
             <div className="legend-item">
               <span className="legend-dot gold" />
               <div>
                 <strong>2X Turbo</strong>
-                <div style={{ color: '#94a3b8' }}>Sobrecarga x2 por 5s</div>
+                <div style={{ color: '#94a3b8' }}>+25 pts • x2 por 5s</div>
               </div>
             </div>
             <div className="legend-item">
@@ -544,6 +625,8 @@ export default function App() {
               {p.text}
             </div>
           ))}
+
+          <div className="banter-ticker">{banter}</div>
         </div>
       )}
 
@@ -561,10 +644,12 @@ export default function App() {
             <p className="story-outcome">
               {endReason === 'bug_hit'
                 ? `Un Bug crítico se infiltró y corrompió la base de datos de ${activeName}, pero tu puntaje quedó guardado.`
-                : `${activeName} resistió los 45 segundos y mantuvo estable el núcleo de la base de datos.`}
+                : `${activeName} resistió las oleadas y mantuvo estable el núcleo de la base de datos.`}
             </p>
 
-            <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '8px' }}>
+            {endJoke && <div className="joke-box">{endJoke}</div>}
+
+            <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '10px' }}>
               {saving
                 ? 'Sincronizando resultado con Supabase...'
                 : rankInfo.player_rank
