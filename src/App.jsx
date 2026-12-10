@@ -28,10 +28,9 @@ export default function App() {
     x2Until: 0,
     entities: [],
     particles: [],
-    trail: [],
-    pointerDown: false,
+    ripples: [],
     lastSpawn: 0,
-    spawnInterval: 820,
+    spawnInterval: 780,
     startTime: 0,
   });
 
@@ -87,20 +86,20 @@ export default function App() {
 
       if (type === 'bolt') {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(520, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(980, ctx.currentTime + 0.08);
+        osc.frequency.setValueAtTime(560, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1040, ctx.currentTime + 0.07);
         gain.gain.setValueAtTime(0.12, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
         osc.start();
-        osc.stop(ctx.currentTime + 0.09);
+        osc.stop(ctx.currentTime + 0.08);
       } else if (type === 'gold') {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(780, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(1480, ctx.currentTime + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(1520, ctx.currentTime + 0.16);
         gain.gain.setValueAtTime(0.16, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.19);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.17);
         osc.start();
-        osc.stop(ctx.currentTime + 0.19);
+        osc.stop(ctx.currentTime + 0.17);
       } else if (type === 'bug') {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(190, ctx.currentTime);
@@ -211,10 +210,9 @@ export default function App() {
       x2Until: 0,
       entities: [],
       particles: [],
-      trail: [],
-      pointerDown: false,
+      ripples: [],
       lastSpawn: 0,
-      spawnInterval: 820,
+      spawnInterval: 780,
       startTime: performance.now(),
     };
 
@@ -251,6 +249,12 @@ export default function App() {
 
     const getPos = (e) => {
       const rect = canvas.getBoundingClientRect();
+      if (e.changedTouches && e.changedTouches[0]) {
+        return {
+          x: e.changedTouches[0].clientX - rect.left,
+          y: e.changedTouches[0].clientY - rect.top,
+        };
+      }
       if (e.touches && e.touches[0]) {
         return {
           x: e.touches[0].clientX - rect.left,
@@ -263,17 +267,21 @@ export default function App() {
       };
     };
 
-    const checkSlice = (x, y) => {
+    const handleTap = (x, y) => {
       const s = stateRef.current;
       if (!s.running) return;
       const now = performance.now();
       const multiplier = now < s.x2Until ? 2 : 1;
 
+      s.ripples.push({ x, y, radius: 6, alpha: 0.75, color: now < s.x2Until ? '#facc15' : '#3ecf8e' });
+
+      let hitBolt = false;
+
       for (const ent of s.entities) {
-        if (ent.sliced) continue;
+        if (ent.hit) continue;
         const dist = Math.hypot(x - ent.x, y - ent.y);
-        if (dist <= ent.radius + 16) {
-          ent.sliced = true;
+        if (dist <= ent.radius + 18) {
+          ent.hit = true;
 
           if (ent.kind === 'bug') {
             spawnParticles(ent.x, ent.y, '#ef4444', 24);
@@ -281,6 +289,7 @@ export default function App() {
             return;
           }
 
+          hitBolt = true;
           s.combo += 1;
           if (s.combo > s.maxCombo) s.maxCombo = s.combo;
           setCombo(s.combo);
@@ -304,36 +313,25 @@ export default function App() {
           setScore(s.score);
         }
       }
-    };
 
-    const onDown = (e) => {
-      stateRef.current.pointerDown = true;
-      const pos = getPos(e);
-      stateRef.current.trail = [{ ...pos, t: performance.now() }];
-      checkSlice(pos.x, pos.y);
-    };
-
-    const onMove = (e) => {
-      const s = stateRef.current;
-      const pos = getPos(e);
-      if (s.pointerDown || e.type === 'mousemove') {
-        s.trail.push({ ...pos, t: performance.now() });
-      }
-      if (s.pointerDown) {
-        checkSlice(pos.x, pos.y);
+      if (!hitBolt && s.combo > 0) {
+        s.combo = 0;
+        setCombo(0);
       }
     };
 
-    const onUp = () => {
-      stateRef.current.pointerDown = false;
+    const onMouseDown = (e) => {
+      const pos = getPos(e);
+      handleTap(pos.x, pos.y);
     };
 
-    canvas.addEventListener('mousedown', onDown);
-    canvas.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    canvas.addEventListener('touchstart', onDown, { passive: true });
-    canvas.addEventListener('touchmove', onMove, { passive: true });
-    window.addEventListener('touchend', onUp);
+    const onTouchStart = (e) => {
+      const pos = getPos(e);
+      handleTap(pos.x, pos.y);
+    };
+
+    canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('touchstart', onTouchStart, { passive: true });
 
     let animId;
     const loop = (now) => {
@@ -346,7 +344,7 @@ export default function App() {
       }
 
       const elapsedSec = (now - s.startTime) / 1000;
-      const currentInterval = Math.max(430, s.spawnInterval - elapsedSec * 8);
+      const currentInterval = Math.max(410, s.spawnInterval - elapsedSec * 9);
 
       if (now - s.lastSpawn > currentInterval) {
         s.lastSpawn = now;
@@ -367,10 +365,10 @@ export default function App() {
           y,
           vx,
           vy,
-          radius: kind === 'gold' ? 28 : 26,
+          radius: kind === 'gold' ? 30 : 28,
           rotation: 0,
-          vRot: (Math.random() - 0.5) * 0.12,
-          sliced: false,
+          vRot: (Math.random() - 0.5) * 0.1,
+          hit: false,
         });
       }
 
@@ -398,7 +396,7 @@ export default function App() {
         ent.vy += gravity;
         ent.rotation += ent.vRot;
 
-        if (!ent.sliced) {
+        if (!ent.hit) {
           ctx.save();
           ctx.translate(ent.x, ent.y);
           ctx.rotate(ent.rotation);
@@ -463,7 +461,23 @@ export default function App() {
           ctx.restore();
         }
 
-        return ent.y < canvas.height + 90 && !ent.sliced;
+        return ent.y < canvas.height + 90 && !ent.hit;
+      });
+
+      // Onda rápida al clickear/tocar
+      s.ripples = s.ripples.filter((r) => {
+        r.radius += 2.6;
+        r.alpha -= 0.06;
+        if (r.alpha <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, r.alpha);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return true;
       });
 
       s.particles = s.particles.filter((p) => {
@@ -482,21 +496,6 @@ export default function App() {
         return true;
       });
 
-      s.trail = s.trail.filter((pt) => now - pt.t < 160);
-      if (s.trail.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = now < s.x2Until ? '#facc15' : '#3ecf8e';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        s.trail.forEach((pt, idx) => {
-          if (idx === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        });
-        ctx.stroke();
-        ctx.restore();
-      }
-
       animId = requestAnimationFrame(loop);
     };
 
@@ -505,12 +504,8 @@ export default function App() {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
-      canvas.removeEventListener('mousedown', onDown);
-      canvas.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      canvas.removeEventListener('touchstart', onDown);
-      canvas.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', onUp);
+      canvas.removeEventListener('mousedown', onMouseDown);
+      canvas.removeEventListener('touchstart', onTouchStart);
     };
   }, [screen]);
 
@@ -542,8 +537,8 @@ export default function App() {
               Defiende la <span>Base de Datos</span>
             </h2>
             <p>
-              Mantén presionado y desliza para cortar <strong>rayos verdes</strong> (+10 pts), atrapa el{' '}
-              <strong style={{ color: '#fde047' }}>Rayo Dorado (x2)</strong> y evita los{' '}
+              Haz clic o toca rápido los <strong>rayos verdes</strong> (+10 pts), atrapa el{' '}
+              <strong style={{ color: '#fde047' }}>Rayo Dorado (x2)</strong> y evita tocar los{' '}
               <strong style={{ color: '#f87171' }}>BUGS</strong> o corromperás la DB.
             </p>
           </div>
