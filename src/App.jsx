@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 
 const ROUND_SECONDS = 45;
+const ITEM_LIFETIME_MS = 2200;
 
 export default function App() {
   const [screen, setScreen] = useState('start');
@@ -17,7 +18,6 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [glitch, setGlitch] = useState(false);
 
-  // Íconos en pantalla para aplastar con clic/tap
   const [items, setItems] = useState([]);
   const [popups, setPopups] = useState([]);
 
@@ -210,7 +210,6 @@ export default function App() {
     setScreen('playing');
   };
 
-  // Temporizador de la ronda
   useEffect(() => {
     if (screen !== 'playing') return;
     const interval = setInterval(() => {
@@ -226,7 +225,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
-  // Generación y movimiento de íconos (rayos y bugs)
+  // Aparecen directo en posiciones aleatorias dentro de la pantalla (sin saltar desde abajo)
   useEffect(() => {
     if (screen !== 'playing') return;
 
@@ -243,63 +242,39 @@ export default function App() {
       if (roll < 0.24) kind = 'bug';
       else if (roll < 0.38) kind = 'gold';
 
+      const pad = 56;
+      const x = pad + Math.random() * Math.max(100, width - pad * 2);
+      const y = pad + Math.random() * Math.max(100, height - pad * 2);
       const id = `${Date.now()}-${Math.random()}`;
-      const x = 60 + Math.random() * Math.max(120, width - 120);
-      const y = height + 30;
-      const vx = (width / 2 - x) * 0.002 + (Math.random() - 0.5) * 1.8;
-      const vy = -(Math.sqrt(height) * (0.48 + Math.random() * 0.12)) * (kind === 'gold' ? 1.1 : 1);
+      const expiresAt = Date.now() + ITEM_LIFETIME_MS;
 
-      setItems((prev) => [
-        ...prev.slice(-22),
-        {
-          id,
-          kind,
-          x,
-          y,
-          vx,
-          vy,
-          hit: false,
-        },
-      ]);
-    }, 680);
+      setItems((prev) => [...prev.slice(-14), { id, kind, x, y, expiresAt }]);
+    }, 620);
 
-    const physicsTimer = setInterval(() => {
+    const cleanupTimer = setInterval(() => {
       const st = statsRef.current;
       if (!st.running || st.finished) return;
 
-      const now = performance.now();
-      if (st.x2Until > 0 && now >= st.x2Until) {
+      const nowPerf = performance.now();
+      if (st.x2Until > 0 && nowPerf >= st.x2Until) {
         st.x2Until = 0;
         setX2Active(false);
       }
 
-      const area = areaRef.current;
-      const height = area ? area.clientHeight : window.innerHeight - 67;
-      const gravity = 0.22;
-
-      setItems((prev) =>
-        prev
-          .map((it) => ({
-            ...it,
-            x: it.x + it.vx,
-            y: it.y + it.vy,
-            vy: it.vy + gravity,
-          }))
-          .filter((it) => it.y < height + 80 && !it.hit)
-      );
-    }, 16);
+      const nowMs = Date.now();
+      setItems((prev) => prev.filter((it) => it.expiresAt > nowMs));
+    }, 100);
 
     return () => {
       clearInterval(spawnTimer);
-      clearInterval(physicsTimer);
+      clearInterval(cleanupTimer);
     };
   }, [screen]);
 
-  // Al aplastar / hacer clic directamente sobre un ícono
   const handleHitItem = (e, item) => {
     e.stopPropagation();
     const st = statsRef.current;
-    if (!st.running || st.finished || item.hit) return;
+    if (!st.running || st.finished) return;
 
     if (item.kind === 'bug') {
       addPopup(item.x, item.y, '💥 BUG!', '#f87171');
@@ -366,7 +341,7 @@ export default function App() {
             </h2>
             <p>
               Haz clic o toca rápido los <strong>rayos verdes</strong> (+10 pts), aplasta el{' '}
-              <strong style={{ color: '#fde047' }}>Rayo Dorado (x2)</strong> y no toques los{' '}
+              <strong style={{ color: '#fde047' }}>Rayo Dorado (x2)</strong> que aparecen en pantalla y no toques los{' '}
               <strong style={{ color: '#f87171' }}>BUGS</strong> o corromperás la DB.
             </p>
           </div>
@@ -430,10 +405,10 @@ export default function App() {
                 borderRadius: '999px',
                 border:
                   item.kind === 'bug'
-                    ? '2px solid rgba(248, 113, 113, 0.7)'
+                    ? '2px solid rgba(248, 113, 113, 0.75)'
                     : item.kind === 'gold'
                       ? '2px solid rgba(253, 224, 71, 0.85)'
-                      : '2px solid rgba(62, 207, 142, 0.65)',
+                      : '2px solid rgba(62, 207, 142, 0.7)',
                 background:
                   item.kind === 'bug'
                     ? 'rgba(239, 68, 68, 0.22)'
