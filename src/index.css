@@ -19,15 +19,15 @@ body {
   flex-direction: column;
   justify-content: space-between;
   background:
-    radial-gradient(circle at 50% 45%, rgba(62, 207, 142, 0.14), transparent 52%),
-    radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08), transparent 40%),
+    radial-gradient(circle at 50% 35%, rgba(62, 207, 142, 0.13), transparent 55%),
+    radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08), transparent 42%),
     #070b13;
   transition: background 0.3s ease;
 }
 
 .app-shell.x2-mode {
   background:
-    radial-gradient(circle at 50% 45%, rgba(250, 204, 21, 0.2), transparent 55%),
+    radial-gradient(circle at 50% 35%, rgba(250, 204, 21, 0.18), transparent 58%),
     #090c14;
 }
 
@@ -374,7 +374,6 @@ body {
   background-size: 44px 44px;
 }
 
-/* Barra de chistes / comentarios de devs durante la partida */
 .banter-ticker {
   position: absolute;
   bottom: 14px;
@@ -393,76 +392,6 @@ body {
   z-index: 16;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   text-align: center;
-}
-
-.db-core-center {
-  position: absolute;
-  left: 50%;
-  top: 48%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  z-index: 2;
-}
-
-.core-ring {
-  width: 126px;
-  height: 126px;
-  border-radius: 999px;
-  border: 1.5px dashed rgba(62, 207, 142, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: slowSpin 16s linear infinite;
-  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.core-ring.pulse-boost {
-  transform: scale(1.14);
-  border-color: rgba(110, 231, 183, 0.75);
-  box-shadow: 0 0 36px rgba(62, 207, 142, 0.28);
-}
-
-.core-ring.x2-ring {
-  border-color: rgba(250, 204, 21, 0.65);
-  box-shadow: 0 0 40px rgba(250, 204, 21, 0.25);
-}
-
-.core-inner {
-  width: 82px;
-  height: 82px;
-  border-radius: 26px;
-  background: radial-gradient(circle at 35% 30%, rgba(62, 207, 142, 0.22), rgba(15, 23, 42, 0.85) 75%);
-  border: 1.5px solid rgba(62, 207, 142, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: counterSpin 16s linear infinite;
-}
-
-.core-caption {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(148, 163, 184, 0.75);
-  background: rgba(7, 11, 19, 0.65);
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-@keyframes slowSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes counterSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(-360deg); }
 }
 
 .combo-pill {
@@ -484,9 +413,9 @@ body {
 
 .db-target {
   position: absolute;
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
+  width: 70px;
+  height: 70px;
+  border-radius: 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -503,16 +432,16 @@ body {
 }
 
 .db-target.node-green {
-  background: radial-gradient(circle at 30% 25%, rgba(110, 231, 183, 0.3), rgba(16, 185, 129, 0.14) 72%);
-  border: 1.5px solid rgba(62, 207, 142, 0.85);
+  background: radial-gradient(circle at 30% 25%, rgba(110, 231, 183, 0.32), rgba(16, 185, 129, 0.15) 72%);
+  border: 1.5px solid rgba(62, 207, 142, 0.88);
   box-shadow: 0 0 26px rgba(62, 207, 142, 0.35), inset 0 0 14px rgba(62, 207, 142, 0.18);
   color: #6ee7b7;
 }
 
 .db-target.node-gold {
   border-radius: 999px;
-  width: 74px;
-  height: 74px;
+  width: 76px;
+  height: 76px;
   background: radial-gradient(circle at 30% 25%, rgba(254, 240, 138, 0.45), rgba(245, 158, 11, 0.2) 72%);
   border: 2px solid rgba(250, 204, 21, 0.95);
   box-shadow: 0 0 32px rgba(250, 204, 21, 0.52), inset 0 0 16px rgba(250, 204, 21, 0.25);
@@ -521,7 +450,7 @@ body {
 
 .db-target.node-bug {
   border-radius: 18px;
-  background: radial-gradient(circle at 30% 25%, rgba(252, 165, 165, 0.3), rgba(220, 38, 38, 0.2) 72%);
+  background: radial-gradient(circle at 30% 25%, rgba(252, 165, 165, 0.32), rgba(220, 38, 38, 0.2) 72%);
   border: 1.5px solid rgba(248, 113, 113, 0.9);
   box-shadow: 0 0 26px rgba(239, 68, 68, 0.45), inset 0 0 14px rgba(239, 68, 68, 0.22);
   color: #fca5a5;
@@ -638,13 +567,5 @@ body {
   }
   .hero h2 {
     font-size: 28px;
-  }
-  .core-ring {
-    width: 102px;
-    height: 102px;
-  }
-  .core-inner {
-    width: 68px;
-    height: 68px;
   }
 }

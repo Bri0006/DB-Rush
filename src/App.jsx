@@ -68,7 +68,6 @@ export default function App() {
   const [banter, setBanter] = useState(DEV_BANTER[0]);
   const [endJoke, setEndJoke] = useState('');
   const [x2Active, setX2Active] = useState(false);
-  const [corePulse, setCorePulse] = useState(false);
   const [endReason, setEndReason] = useState('time_up');
   const [rankInfo, setRankInfo] = useState({ player_rank: null, total_players: null });
   const [top3, setTop3] = useState([]);
@@ -172,11 +171,6 @@ export default function App() {
     } catch {
       // Ignorar bloqueo de audio
     }
-  };
-
-  const triggerCorePulse = () => {
-    setCorePulse(true);
-    setTimeout(() => setCorePulse(false), 180);
   };
 
   const addEffect = (x, y, text, color) => {
@@ -288,7 +282,6 @@ export default function App() {
     setScreen('playing');
   };
 
-  // Temporizador + escalada de oleadas (dificultad progresiva)
   useEffect(() => {
     if (screen !== 'playing') return;
     const interval = setInterval(() => {
@@ -313,7 +306,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
-  // Generación dinámica con dificultad creciente
   useEffect(() => {
     if (screen !== 'playing') return;
 
@@ -327,10 +319,9 @@ export default function App() {
       const elapsedSec = (Date.now() - st.startTime) / 1000;
       const difficultyRatio = Math.min(1, elapsedSec / ROUND_SECONDS);
 
-      // Cada vez aparecen más rápido y duran menos tiempo
       const nextSpawnMs = Math.max(290, Math.round(580 - difficultyRatio * 270));
       const lifetimeMs = Math.max(1150, Math.round(2050 - difficultyRatio * 850));
-      const bugChance = 0.24 + difficultyRatio * 0.16; // sube hasta 40% al final
+      const bugChance = 0.24 + difficultyRatio * 0.16;
       const driftSpeed = 0.45 + difficultyRatio * 1.15;
 
       const area = areaRef.current;
@@ -412,7 +403,6 @@ export default function App() {
     }
 
     setItems((prev) => prev.filter((i) => i.id !== item.id));
-    triggerCorePulse();
 
     const now = performance.now();
     const multiplier = now < st.x2Until ? 2 : 1;
@@ -490,7 +480,7 @@ export default function App() {
           </div>
 
           <div className="story-banner">
-            <strong>La historia:</strong> El servidor está bajo presión y los bugs salen más rápido cada segundo. Toca preciso y rápido para mantener vivo el núcleo y reírte con los logs en vivo.
+            <strong>La historia:</strong> El servidor está bajo presión y los bugs salen más rápido cada segundo. Toca preciso y rápido para mantener vivo el sistema y reírte con los comentarios en vivo.
           </div>
 
           <div className="legend-strip">
@@ -525,7 +515,7 @@ export default function App() {
                 maxLength={20}
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
-                placeholder="Ej. DevManta, Bri..."
+                placeholder="Ej. DevManta, Guardian..."
                 className="input-name"
               />
               <button onClick={startGame} className="btn-primary">
@@ -559,21 +549,6 @@ export default function App() {
 
       {screen === 'playing' && (
         <div ref={areaRef} className="game-area" style={{ height: 'calc(100vh - 67px)', overflow: 'hidden' }}>
-          <div className="db-core-center">
-            <div className={`core-ring ${corePulse ? 'pulse-boost' : ''} ${x2Active ? 'x2-ring' : ''}`}>
-              <div className="core-inner">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
-                  <ellipse cx="12" cy="6" rx="7" ry="3" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
-                  <path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
-                  <path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
-                </svg>
-              </div>
-            </div>
-            <span className="core-caption">
-              {x2Active ? 'Núcleo en 2X Turbo' : 'Núcleo DB Activo'}
-            </span>
-          </div>
-
           {combo > 1 && <div className="combo-pill">RACHA x{combo}</div>}
 
           {items.map((item) => {
@@ -644,7 +619,7 @@ export default function App() {
             <p className="story-outcome">
               {endReason === 'bug_hit'
                 ? `Un Bug crítico se infiltró y corrompió la base de datos de ${activeName}, pero tu puntaje quedó guardado.`
-                : `${activeName} resistió las oleadas y mantuvo estable el núcleo de la base de datos.`}
+                : `${activeName} resistió las oleadas y mantuvo estable el sistema.`}
             </p>
 
             {endJoke && <div className="joke-box">{endJoke}</div>}
