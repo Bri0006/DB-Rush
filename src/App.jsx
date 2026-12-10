@@ -2,7 +2,47 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 
 const ROUND_SECONDS = 45;
-const ITEM_LIFETIME_MS = 2200;
+const ITEM_LIFETIME_MS = 2100;
+
+function TargetGlyph({ kind }) {
+  if (kind === 'gold') {
+    return (
+      <>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
+            fill="currentColor"
+          />
+        </svg>
+        <span className="target-tag">2X TURBO</span>
+      </>
+    );
+  }
+
+  if (kind === 'bug') {
+    return (
+      <>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+          <rect x="7" y="6" width="10" height="13" rx="5" fill="rgba(239,68,68,0.28)" />
+          <path d="M12 6V3M9 3h6M7 10H3M17 10h4M7 14H3M17 14h4M8 18l-3 3M16 18l3 3" strokeLinecap="round" />
+        </svg>
+        <span className="target-tag">BUG</span>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+        <path
+          d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"
+          fill="currentColor"
+        />
+      </svg>
+      <span className="target-tag">NODE</span>
+    </>
+  );
+}
 
 export default function App() {
   const [screen, setScreen] = useState('start');
@@ -20,6 +60,7 @@ export default function App() {
 
   const [items, setItems] = useState([]);
   const [popups, setPopups] = useState([]);
+  const [rings, setRings] = useState([]);
 
   const statsRef = useRef({
     running: false,
@@ -114,12 +155,14 @@ export default function App() {
     }
   };
 
-  const addPopup = (x, y, text, color) => {
+  const addEffect = (x, y, text, color) => {
     const id = `${Date.now()}-${Math.random()}`;
     setPopups((prev) => [...prev.slice(-14), { id, x, y, text, color }]);
+    setRings((prev) => [...prev.slice(-14), { id, x, y, color }]);
     setTimeout(() => {
       setPopups((prev) => prev.filter((p) => p.id !== id));
-    }, 550);
+      setRings((prev) => prev.filter((r) => r.id !== id));
+    }, 580);
   };
 
   const finishGame = async (reason) => {
@@ -194,6 +237,7 @@ export default function App() {
     setX2Active(false);
     setItems([]);
     setPopups([]);
+    setRings([]);
     setRankInfo({ player_rank: null, total_players: null });
 
     statsRef.current = {
@@ -225,7 +269,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
-  // Aparecen directo en posiciones aleatorias dentro de la pantalla (sin saltar desde abajo)
+  // Aparición dinámica en pantalla + micro-deriva suave
   useEffect(() => {
     if (screen !== 'playing') return;
 
@@ -235,23 +279,25 @@ export default function App() {
 
       const area = areaRef.current;
       const width = area ? area.clientWidth : window.innerWidth;
-      const height = area ? area.clientHeight : window.innerHeight - 67;
+      const height = area ? area.clientHeight : window.innerHeight - 68;
 
       const roll = Math.random();
       let kind = 'bolt';
-      if (roll < 0.24) kind = 'bug';
-      else if (roll < 0.38) kind = 'gold';
+      if (roll < 0.25) kind = 'bug';
+      else if (roll < 0.39) kind = 'gold';
 
-      const pad = 56;
-      const x = pad + Math.random() * Math.max(100, width - pad * 2);
-      const y = pad + Math.random() * Math.max(100, height - pad * 2);
+      const pad = 64;
+      const x = pad + Math.random() * Math.max(120, width - pad * 2);
+      const y = pad + Math.random() * Math.max(120, height - pad * 2);
+      const driftX = (Math.random() - 0.5) * 0.45;
+      const driftY = (Math.random() - 0.5) * 0.45;
       const id = `${Date.now()}-${Math.random()}`;
       const expiresAt = Date.now() + ITEM_LIFETIME_MS;
 
-      setItems((prev) => [...prev.slice(-14), { id, kind, x, y, expiresAt }]);
-    }, 620);
+      setItems((prev) => [...prev.slice(-14), { id, kind, x, y, driftX, driftY, expiresAt }]);
+    }, 590);
 
-    const cleanupTimer = setInterval(() => {
+    const tickTimer = setInterval(() => {
       const st = statsRef.current;
       if (!st.running || st.finished) return;
 
@@ -261,13 +307,25 @@ export default function App() {
         setX2Active(false);
       }
 
+      const area = areaRef.current;
+      const width = area ? area.clientWidth : window.innerWidth;
+      const height = area ? area.clientHeight : window.innerHeight - 68;
       const nowMs = Date.now();
-      setItems((prev) => prev.filter((it) => it.expiresAt > nowMs));
-    }, 100);
+
+      setItems((prev) =>
+        prev
+          .filter((it) => it.expiresAt > nowMs)
+          .map((it) => ({
+            ...it,
+            x: Math.min(width - 44, Math.max(44, it.x + it.driftX)),
+            y: Math.min(height - 44, Math.max(44, it.y + it.driftY)),
+          }))
+      );
+    }, 24);
 
     return () => {
       clearInterval(spawnTimer);
-      clearInterval(cleanupTimer);
+      clearInterval(tickTimer);
     };
   }, [screen]);
 
@@ -277,7 +335,7 @@ export default function App() {
     if (!st.running || st.finished) return;
 
     if (item.kind === 'bug') {
-      addPopup(item.x, item.y, '💥 BUG!', '#f87171');
+      addEffect(item.x, item.y, 'DB CORRUPTED!', '#f87171');
       finishGame('bug_hit');
       return;
     }
@@ -300,23 +358,27 @@ export default function App() {
       const gained = (25 + bonusCombo) * multiplier;
       st.score += gained;
       playTone('gold');
-      addPopup(item.x, item.y, `+${gained} ⚡x2`, '#fde047');
+      addEffect(item.x, item.y, `+${gained} • 2X`, '#fde047');
     } else {
       st.boltsSliced += 1;
       const gained = (10 + bonusCombo) * multiplier;
       st.score += gained;
       playTone('bolt');
-      addPopup(item.x, item.y, `+${gained}`, '#3ecf8e');
+      addEffect(item.x, item.y, `+${gained}`, '#6ee7b7');
     }
 
     setScore(st.score);
   };
 
   return (
-    <div className={`app-shell ${glitch ? 'glitch' : ''}`}>
+    <div className={`app-shell ${glitch ? 'glitch' : ''} ${x2Active ? 'x2-mode' : ''}`}>
       <header className="topbar">
         <div className="brand">
-          <div className="brand-icon">⚡</div>
+          <div className="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="#3ecf8e" />
+            </svg>
+          </div>
           <div>
             <h1>DB Rush</h1>
             <p>Guardián de la Base de Datos</p>
@@ -325,8 +387,8 @@ export default function App() {
 
         {screen === 'playing' && (
           <div className="hud">
-            {x2Active && <span className="badge-x2">⚡ x2 ACTIVO</span>}
-            <span>⏱️ {timeLeft}s</span>
+            {x2Active && <span className="badge-x2">2X OVERDRIVE</span>}
+            <span className="hud-timer">{timeLeft}s</span>
             <span className="score-text">{score} pts</span>
           </div>
         )}
@@ -337,13 +399,37 @@ export default function App() {
           <div className="hero">
             <span className="pill">Supabase Builder Day • Manta</span>
             <h2>
-              Defiende la <span>Base de Datos</span>
+              Protege la <span>Base de Datos</span>
             </h2>
             <p>
-              Haz clic o toca rápido los <strong>rayos verdes</strong> (+10 pts), aplasta el{' '}
-              <strong style={{ color: '#fde047' }}>Rayo Dorado (x2)</strong> que aparecen en pantalla y no toques los{' '}
-              <strong style={{ color: '#f87171' }}>BUGS</strong> o corromperás la DB.
+              Aplasta los nodos de energía que aparecen en pantalla para mantener estable la DB, activa el{' '}
+              <strong style={{ color: '#fde047' }}>2X Turbo</strong> y evita tocar cualquier{' '}
+              <strong style={{ color: '#f87171' }}>BUG</strong>.
             </p>
+          </div>
+
+          <div className="legend-strip">
+            <div className="legend-item">
+              <span className="legend-dot green" />
+              <div>
+                <strong>Nodo DB</strong>
+                <div style={{ color: '#94a3b8' }}>+10 pts • +racha</div>
+              </div>
+            </div>
+            <div className="legend-item">
+              <span className="legend-dot gold" />
+              <div>
+                <strong>2X Turbo</strong>
+                <div style={{ color: '#94a3b8' }}>+25 pts • x2 por 5s</div>
+              </div>
+            </div>
+            <div className="legend-item">
+              <span className="legend-dot red" />
+              <div>
+                <strong>Bug Crítico</strong>
+                <div style={{ color: '#94a3b8' }}>Corrompe la DB</div>
+              </div>
+            </div>
           </div>
 
           <div className="card">
@@ -354,19 +440,19 @@ export default function App() {
                 maxLength={20}
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
-                placeholder="Ej. DevManta, Bri⚡..."
+                placeholder="Ej. DevManta, Bri..."
                 className="input-name"
               />
               <button onClick={startGame} className="btn-primary">
-                ¡Empezar Rush!
+                Defender DB
               </button>
             </div>
           </div>
 
           <div className="card">
             <div className="card-header">
-              <span>🏆 TOP 3 EN TIEMPO REAL</span>
-              <span className="realtime-dot">● Realtime</span>
+              <span>TOP 3 EN TIEMPO REAL</span>
+              <span className="realtime-dot">● En vivo</span>
             </div>
             {top3.length === 0 ? (
               <p style={{ fontSize: '13px', color: '#94a3b8' }}>Aún no hay puntajes. ¡Sé el primero!</p>
@@ -375,7 +461,7 @@ export default function App() {
                 {top3.map((row, idx) => (
                   <div key={row.id} className="rank-row">
                     <span>
-                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'} <strong>{row.player_name}</strong>
+                      <strong>#{idx + 1}</strong> {row.player_name}
                     </span>
                     <span className="rank-score">{row.score} pts</span>
                   </div>
@@ -388,64 +474,52 @@ export default function App() {
 
       {screen === 'playing' && (
         <div ref={areaRef} className="game-area" style={{ height: 'calc(100vh - 67px)', overflow: 'hidden' }}>
-          {combo > 1 && <div className="combo-pill">🔥 Racha x{combo}</div>}
+          {combo > 1 && <div className="combo-pill">RACHA x{combo}</div>}
 
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onPointerDown={(e) => handleHitItem(e, item)}
+          {items.map((item) => {
+            const kindClass =
+              item.kind === 'bug'
+                ? 'node-bug'
+                : item.kind === 'gold'
+                  ? 'node-gold'
+                  : 'node-green';
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`db-target ${kindClass}`}
+                onPointerDown={(e) => handleHitItem(e, item)}
+                style={{
+                  left: `${item.x}px`,
+                  top: `${item.y}px`,
+                }}
+              >
+                <TargetGlyph kind={item.kind} />
+              </button>
+            );
+          })}
+
+          {rings.map((r) => (
+            <div
+              key={r.id}
+              className="burst-ring"
               style={{
-                position: 'absolute',
-                left: `${item.x}px`,
-                top: `${item.y}px`,
-                transform: 'translate(-50%, -50%)',
-                width: '64px',
-                height: '64px',
-                borderRadius: '999px',
-                border:
-                  item.kind === 'bug'
-                    ? '2px solid rgba(248, 113, 113, 0.75)'
-                    : item.kind === 'gold'
-                      ? '2px solid rgba(253, 224, 71, 0.85)'
-                      : '2px solid rgba(62, 207, 142, 0.7)',
-                background:
-                  item.kind === 'bug'
-                    ? 'rgba(239, 68, 68, 0.22)'
-                    : item.kind === 'gold'
-                      ? 'rgba(250, 204, 21, 0.24)'
-                      : 'rgba(62, 207, 142, 0.16)',
-                boxShadow:
-                  item.kind === 'bug'
-                    ? '0 0 18px rgba(239, 68, 68, 0.45)'
-                    : item.kind === 'gold'
-                      ? '0 0 24px rgba(250, 204, 21, 0.55)'
-                      : '0 0 18px rgba(62, 207, 142, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: item.kind === 'bug' ? '26px' : '30px',
-                cursor: 'pointer',
-                touchAction: 'manipulation',
+                left: `${r.x}px`,
+                top: `${r.y}px`,
+                color: r.color,
               }}
-            >
-              {item.kind === 'bug' ? '🐛' : item.kind === 'gold' ? '💛' : '⚡'}
-            </button>
+            />
           ))}
 
           {popups.map((p) => (
             <div
               key={p.id}
+              className="float-feedback"
               style={{
-                position: 'absolute',
                 left: `${p.x}px`,
                 top: `${p.y}px`,
-                transform: 'translate(-50%, -50%)',
                 color: p.color,
-                fontWeight: 900,
-                fontSize: '16px',
-                pointerEvents: 'none',
-                textShadow: '0 2px 10px rgba(0,0,0,0.8)',
               }}
             >
               {p.text}
@@ -458,9 +532,9 @@ export default function App() {
         <main className="center-container">
           <div className="card" style={{ textAlign: 'center' }}>
             {endReason === 'bug_hit' ? (
-              <span className="pill pill-danger">🚨 BASE DE DATOS CORROMPIDA POR UN BUG</span>
+              <span className="pill pill-danger">BASE DE DATOS CORROMPIDA POR UN BUG</span>
             ) : (
-              <span className="pill">⚡ RONDA COMPLETADA</span>
+              <span className="pill">RONDA COMPLETADA</span>
             )}
 
             <div className="final-score">{score} pts</div>
@@ -474,7 +548,7 @@ export default function App() {
 
             <div className="actions-center">
               <button onClick={startGame} className="btn-primary">
-                🔄 Volver a intentar
+                Volver a intentar
               </button>
               <button onClick={() => setScreen('start')} className="btn-secondary">
                 Cambiar apodo
@@ -484,14 +558,14 @@ export default function App() {
 
           <div className="card">
             <div className="card-header">
-              <span>🏆 TOP 3 EN TIEMPO REAL</span>
-              <span className="realtime-dot">● Realtime</span>
+              <span>TOP 3 EN TIEMPO REAL</span>
+              <span className="realtime-dot">● En vivo</span>
             </div>
             <div className="rank-list">
               {top3.map((row, idx) => (
                 <div key={row.id} className="rank-row">
                   <span>
-                    {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'} <strong>{row.player_name}</strong>
+                    <strong>#{idx + 1}</strong> {row.player_name}
                   </span>
                   <span className="rank-score">{row.score} pts</span>
                 </div>
