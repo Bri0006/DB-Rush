@@ -9,10 +9,7 @@ function TargetGlyph({ kind }) {
     return (
       <>
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
-            fill="currentColor"
-          />
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor" />
         </svg>
         <span className="target-tag">2X TURBO</span>
       </>
@@ -34,10 +31,7 @@ function TargetGlyph({ kind }) {
   return (
     <>
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"
-          fill="currentColor"
-        />
+        <path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z" fill="currentColor" />
       </svg>
       <span className="target-tag">NODE</span>
     </>
@@ -51,6 +45,7 @@ export default function App() {
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
   const [combo, setCombo] = useState(0);
   const [x2Active, setX2Active] = useState(false);
+  const [corePulse, setCorePulse] = useState(false);
   const [endReason, setEndReason] = useState('time_up');
   const [rankInfo, setRankInfo] = useState({ player_rank: null, total_players: null });
   const [top3, setTop3] = useState([]);
@@ -153,6 +148,11 @@ export default function App() {
     } catch {
       // Ignorar bloqueo de audio
     }
+  };
+
+  const triggerCorePulse = () => {
+    setCorePulse(true);
+    setTimeout(() => setCorePulse(false), 180);
   };
 
   const addEffect = (x, y, text, color) => {
@@ -269,7 +269,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
-  // Aparición dinámica en pantalla + micro-deriva suave
   useEffect(() => {
     if (screen !== 'playing') return;
 
@@ -279,7 +278,7 @@ export default function App() {
 
       const area = areaRef.current;
       const width = area ? area.clientWidth : window.innerWidth;
-      const height = area ? area.clientHeight : window.innerHeight - 68;
+      const height = area ? area.clientHeight : window.innerHeight - 67;
 
       const roll = Math.random();
       let kind = 'bolt';
@@ -309,7 +308,7 @@ export default function App() {
 
       const area = areaRef.current;
       const width = area ? area.clientWidth : window.innerWidth;
-      const height = area ? area.clientHeight : window.innerHeight - 68;
+      const height = area ? area.clientHeight : window.innerHeight - 67;
       const nowMs = Date.now();
 
       setItems((prev) =>
@@ -341,6 +340,7 @@ export default function App() {
     }
 
     setItems((prev) => prev.filter((i) => i.id !== item.id));
+    triggerCorePulse();
 
     const now = performance.now();
     const multiplier = now < st.x2Until ? 2 : 1;
@@ -369,6 +369,8 @@ export default function App() {
 
     setScore(st.score);
   };
+
+  const activeName = (playerName || '').trim() || 'Guardián';
 
   return (
     <div className={`app-shell ${glitch ? 'glitch' : ''} ${x2Active ? 'x2-mode' : ''}`}>
@@ -399,13 +401,15 @@ export default function App() {
           <div className="hero">
             <span className="pill">Supabase Builder Day • Manta</span>
             <h2>
-              Protege la <span>Base de Datos</span>
+              Salva el Núcleo de la <span>Base de Datos</span>
             </h2>
             <p>
-              Aplasta los nodos de energía que aparecen en pantalla para mantener estable la DB, activa el{' '}
-              <strong style={{ color: '#fde047' }}>2X Turbo</strong> y evita tocar cualquier{' '}
-              <strong style={{ color: '#f87171' }}>BUG</strong>.
+              Eres el guardián del clúster. Captura los nodos de energía para alimentar la DB antes de que se agote el tiempo, activa el <strong>2X Turbo</strong> y no dejes que un <strong>BUG</strong> corrompa el sistema.
             </p>
+          </div>
+
+          <div className="story-banner">
+            <strong>La misión:</strong> El tráfico sube y los bugs intentan infiltrarse. Toca rápido cada nodo verde o dorado para mantener vivo el núcleo y escalar en el ranking en vivo.
           </div>
 
           <div className="legend-strip">
@@ -413,27 +417,27 @@ export default function App() {
               <span className="legend-dot green" />
               <div>
                 <strong>Nodo DB</strong>
-                <div style={{ color: '#94a3b8' }}>+10 pts • +racha</div>
+                <div style={{ color: '#94a3b8' }}>Alimenta la DB (+10 pts)</div>
               </div>
             </div>
             <div className="legend-item">
               <span className="legend-dot gold" />
               <div>
                 <strong>2X Turbo</strong>
-                <div style={{ color: '#94a3b8' }}>+25 pts • x2 por 5s</div>
+                <div style={{ color: '#94a3b8' }}>Sobrecarga x2 por 5s</div>
               </div>
             </div>
             <div className="legend-item">
               <span className="legend-dot red" />
               <div>
                 <strong>Bug Crítico</strong>
-                <div style={{ color: '#94a3b8' }}>Corrompe la DB</div>
+                <div style={{ color: '#94a3b8' }}>Corrompe la DB al tocarlo</div>
               </div>
             </div>
           </div>
 
           <div className="card">
-            <label className="label">Tu apodo para el ranking en vivo</label>
+            <label className="label">Tu apodo de guardián</label>
             <div className="input-row">
               <input
                 type="text"
@@ -444,7 +448,7 @@ export default function App() {
                 className="input-name"
               />
               <button onClick={startGame} className="btn-primary">
-                Defender DB
+                Iniciar Defensa
               </button>
             </div>
           </div>
@@ -474,6 +478,21 @@ export default function App() {
 
       {screen === 'playing' && (
         <div ref={areaRef} className="game-area" style={{ height: 'calc(100vh - 67px)', overflow: 'hidden' }}>
+          <div className="db-core-center">
+            <div className={`core-ring ${corePulse ? 'pulse-boost' : ''} ${x2Active ? 'x2-ring' : ''}`}>
+              <div className="core-inner">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+                  <ellipse cx="12" cy="6" rx="7" ry="3" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
+                  <path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
+                  <path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" stroke={x2Active ? '#fde047' : '#3ecf8e'} strokeWidth="2" />
+                </svg>
+              </div>
+            </div>
+            <span className="core-caption">
+              {x2Active ? 'Núcleo en 2X Turbo' : 'Núcleo DB Activo'}
+            </span>
+          </div>
+
           {combo > 1 && <div className="combo-pill">RACHA x{combo}</div>}
 
           {items.map((item) => {
@@ -532,18 +551,25 @@ export default function App() {
         <main className="center-container">
           <div className="card" style={{ textAlign: 'center' }}>
             {endReason === 'bug_hit' ? (
-              <span className="pill pill-danger">BASE DE DATOS CORROMPIDA POR UN BUG</span>
+              <span className="pill pill-danger">BASE DE DATOS CORROMPIDA</span>
             ) : (
-              <span className="pill">RONDA COMPLETADA</span>
+              <span className="pill">NÚCLEO DEFENDIDO</span>
             )}
 
             <div className="final-score">{score} pts</div>
-            <p style={{ fontSize: '14px', color: '#cbd5e1' }}>
+
+            <p className="story-outcome">
+              {endReason === 'bug_hit'
+                ? `Un Bug crítico se infiltró y corrompió la base de datos de ${activeName}, pero tu puntaje quedó guardado.`
+                : `${activeName} resistió los 45 segundos y mantuvo estable el núcleo de la base de datos.`}
+            </p>
+
+            <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '8px' }}>
               {saving
-                ? 'Guardando puntaje en Supabase...'
+                ? 'Sincronizando resultado con Supabase...'
                 : rankInfo.player_rank
-                  ? `Quedaste en el puesto #${rankInfo.player_rank} de ${rankInfo.total_players} partidas registradas.`
-                  : 'Puntaje registrado.'}
+                  ? `Puesto actual: #${rankInfo.player_rank} de ${rankInfo.total_players} partidas.`
+                  : 'Resultado sincronizado.'}
             </p>
 
             <div className="actions-center">
@@ -575,7 +601,7 @@ export default function App() {
 
           {recentEvents.length > 0 && (
             <div className="card">
-              <span className="label">Actividad en vivo</span>
+              <span className="label">Bitácora de la DB en vivo</span>
               {recentEvents.map((ev) => (
                 <p key={ev.id} style={{ fontSize: '12px', color: '#cbd5e1', marginBottom: '4px' }}>
                   {ev.message}
