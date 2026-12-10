@@ -69,7 +69,12 @@ export default function App() {
   const [endJoke, setEndJoke] = useState('');
   const [x2Active, setX2Active] = useState(false);
   const [endReason, setEndReason] = useState('time_up');
-  const [rankInfo, setRankInfo] = useState({ player_rank: null, total_players: null });
+  const [rankInfo, setRankInfo] = useState({
+    player_rank: null,
+    total_players: null,
+    best_score: null,
+    is_new_record: false,
+  });
   const [top3, setTop3] = useState([]);
   const [recentEvents, setRecentEvents] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -119,7 +124,7 @@ export default function App() {
       .channel('db-rush-realtime')
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'game_scores' },
+        { event: '*', schema: 'public', table: 'game_scores' },
         () => fetchLeaderboardAndEvents()
       )
       .on(
@@ -212,41 +217,52 @@ export default function App() {
     setSaving(true);
     setScreen('gameover');
 
-    const { data: inserted } = await supabase
-      .from('game_scores')
-      .insert({
-        player_name: cleanName,
-        score: finalScore,
-        bolts_sliced: st.boltsSliced,
-        golden_bolts_sliced: st.goldenSliced,
-        max_combo: st.maxCombo,
-        end_reason: reason,
-      })
-      .select('id, score, created_at')
-      .single();
+    const { data: rpcRows } = await supabase.rpc('submit_high_score', {
+      p_player_name: cleanName,
+      p_score: finalScore,
+      p_bolts_sliced: st.boltsSliced,
+      p_golden_bolts_sliced: st.goldenSliced,
+      p_max_combo: st.maxCombo,
+      p_end_reason: reason,
+    });
 
-    if (reason === 'bug_hit') {
-      await supabase.from('live_events').insert({
-        player_name: cleanName,
-        event_type: 'db_corrupted',
-        message: `💥 ${cleanName} corrompió la DB con ${finalScore} pts`,
-      });
-    } else if (finalScore >= 120) {
+    const savedRow = rpcRows && rpcRows[0] ? rpcRows[0] : null;
+    const isNewRecord = Boolean(savedRow?.is_new_record);
+
+    if (isNewRecord && finalScore >= 120) {
       await supabase.from('live_events').insert({
         player_name: cleanName,
         event_type: 'new_high_score',
-        message: `⚡ ${cleanName} defendió la DB con ${finalScore} pts`,
+        message: `⚡ ¡Nuevo récord de ${cleanName} con ${finalScore} pts!`,
+      });
+    } else if (reason === 'bug_hit') {
+      await supabase.from('live_events').insert({
+        player_name: cleanName,
+        event_type: 'db_corrupted',
+        message: `💥 ${cleanName} tocó un Bug en esta ronda (${finalScore} pts)`,
       });
     }
 
-    if (inserted) {
-      const { data: rankRows } = await supabase.rpc('get_player_rank', {
-        target_score: inserted.score,
-        target_created_at: inserted.created_at,
+    const scoreForRank = savedRow ? savedRow.score : finalScore;
+    const dateForRank = savedRow ? savedRow.created_at : new Date().toISOString();
+
+    const { data: rankRows } = await supabase.rpc('get_player_rank', {
+      target_score: scoreForRank,
+      target_created_at: dateForRank,
+    });
+
+    if (rankRows && rankRows[0]) {
+      setRankInfo({
+        ...rankRows[0],
+        best_score: scoreForRank,
+        is_new_record: isNewRecord,
       });
-      if (rankRows && rankRows[0]) {
-        setRankInfo(rankRows[0]);
-      }
+    } else {
+      setRankInfo((prev) => ({
+        ...prev,
+        best_score: scoreForRank,
+        is_new_record: isNewRecord,
+      }));
     }
 
     await fetchLeaderboardAndEvents();
@@ -265,7 +281,12 @@ export default function App() {
     setItems([]);
     setPopups([]);
     setRings([]);
-    setRankInfo({ player_rank: null, total_players: null });
+    setRankInfo({
+      player_rank: null,
+      total_players: null,
+      best_score: null,
+      is_new_record: false,
+    });
 
     statsRef.current = {
       running: true,
@@ -618,7 +639,7 @@ export default function App() {
 
             <p className="story-outcome">
               {endReason === 'bug_hit'
-                ? `Un Bug crítico se infiltró y corrompió la base de datos de ${activeName}, pero tu puntaje quedó guardado.`
+                ? `Un Bug crítico se infiltró en esta ronda de ${activeName}, pero tu mejor marca se conserva.`
                 : `${activeName} resistió las oleadas y mantuvo estable el sistema.`}
             </p>
 
@@ -626,9 +647,9 @@ export default function App() {
 
             <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '10px' }}>
               {saving
-                ? 'Sincronizando resultado con Supabase...'
+                ? 'Sincronizando récord con Supabase...'
                 : rankInfo.player_rank
-                  ? `Puesto actual: #${rankInfo.player_rank} de ${rankInfo.total_players} partidas.`
+                  ? `${rankInfo.is_new_record ? '🎉 ¡Nuevo récord personal! ' : ''}Mejor marca de ${activeName}: ${rankInfo.best_score ?? score} pts • Puesto #${rankInfo.player_rank} de ${rankInfo.total_players} jugadores.`
                   : 'Resultado sincronizado.'}
             </p>
 
